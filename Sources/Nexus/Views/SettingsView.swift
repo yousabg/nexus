@@ -7,6 +7,8 @@ struct SettingsView: View {
         TabView {
             PermissionSettingsView()
                 .tabItem { Label("Permissions", systemImage: "hand.raised.fill") }
+            ToolsSettingsView()
+                .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver.fill") }
             KeysSettingsView()
                 .tabItem { Label("Keys", systemImage: "key.fill") }
             TerminalSettingsView()
@@ -181,7 +183,7 @@ private struct BrowserSettingsView: View {
             .disabled(!enabled)
             .onChange(of: realChrome) { _, _ in appState.restartBrowserServer() }
 
-            Text("On: agents open their own tabs in your everyday Chrome using the playwright-cli command — no separate window and no browser tool loaded into every session. Requires the Playwright Extension installed in that Chrome and its token saved as the secret PLAYWRIGHT_MCP_EXTENSION_TOKEN. Off: the old separate automation Chrome. Applies to sessions started after the change.")
+            Text("On: agents open their own tabs in your everyday Chrome using the playwright-cli command — no separate window and no browser tool loaded into every session. Settings → Tools walks you through connecting it. Off: the old separate automation Chrome. Applies to sessions started after the change.")
                 .font(Theme.monoTiny)
                 .foregroundStyle(Theme.textDim)
                 .fixedSize(horizontal: false, vertical: true)

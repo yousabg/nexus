@@ -30,7 +30,7 @@ cp "$BIN_DIR/$HELPER_NAME" "$MACOS_DIR/$HELPER_NAME"
 
 # Bundle web resources (markdown + syntax highlighting for the file viewer).
 mkdir -p "$APP_DIR/Contents/Resources"
-cp Resources/* LICENSE THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/"
+cp -R Resources/* LICENSE THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -42,8 +42,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
     <key>CFBundleExecutable</key><string>$APP_NAME</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>

@@ -122,7 +122,7 @@ enum CodexBrief {
 /// The coordination brief injected into each session so it knows peers exist
 /// and how to talk to them.
 enum AgentBrief {
-    static var text: String { base + webFetchGuidance }
+    static var text: String { base + webFetchGuidance + AgentTool.guidance() }
 
     /// Per-session identity line, appended after the shared brief so each agent
     /// knows its own name — otherwise it can't address itself in tools that take

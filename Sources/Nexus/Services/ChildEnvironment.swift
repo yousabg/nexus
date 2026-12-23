@@ -36,6 +36,11 @@ enum ChildEnvironment {
         if Preferences.browserAutomationEnabled && Preferences.browserUsesRealChrome {
             env["PLAYWRIGHT_MCP_EXECUTABLE_PATH"] = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         }
+        // Last on PATH, so tools the user already has win.
+        env["NEXUS_TOOLS"] = AgentTool.directory.path
+        env["NEXUS_TOOLS_DIR"] = AgentTool.directory.path
+        env["NEXUS_TOOLS_INSTALLER"] = AgentTool.installer?.path
+        env["PATH"] = (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin") + ":" + AgentTool.binDirectory.path
         let secrets = SecretsStore.all()
         for (name, value) in secrets { env[name] = value }
         if !secrets.isEmpty {

@@ -10,6 +10,8 @@ Please report vulnerabilities privately through GitHub: **Security → Report a 
 
 **Folder trust.** Claude asks whether you trust a project folder. With full access, the default, Nexus answers yes for you.
 
+**Tools.** The optional tools come from their own projects, not from this repository. `Resources/tools/install.sh` pins every version and rejects a download that doesn't match its recorded fingerprint. The exceptions are the video renderer and voice model, which HyperFrames downloads itself. Nexus turns off HyperFrames' usage reporting.
+
 **Files.** Nexus keeps its data in `~/Library/Application Support/Nexus`, readable only by your account.
 
 ## What it does not protect against

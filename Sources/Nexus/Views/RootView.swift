@@ -11,6 +11,8 @@ struct RootView: View {
     @AppStorage("panelWidth") private var storedPanelWidth: Double = 380
     @State private var sidebarWidth: CGFloat = 268
     @State private var panelWidth: CGFloat = 380
+    @AppStorage("didOfferTools") private var didOfferTools = false
+    @State private var isOfferingTools = false
     @State private var sidebarDragStart: CGFloat?
     @State private var panelDragStart: CGFloat?
 
@@ -46,6 +48,9 @@ struct RootView: View {
         .sheet(isPresented: $appState.isShowingImprover) {
             PromptImproverView().environmentObject(appState)
         }
+        .sheet(isPresented: $isOfferingTools) {
+            ToolsWelcomeView().environmentObject(appState)
+        }
         .overlay(ModalHost())
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
@@ -53,6 +58,10 @@ struct RootView: View {
         .onAppear {
             sidebarWidth = CGFloat(min(max(storedSidebarWidth, sidebarMin), sidebarMax))
             panelWidth = CGFloat(max(storedPanelWidth, panelMin))
+            if !didOfferTools {
+                didOfferTools = true
+                isOfferingTools = true
+            }
         }
     }
 

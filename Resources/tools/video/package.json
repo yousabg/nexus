@@ -1,0 +1,8 @@
+{
+  "name": "nexus-video-tools",
+  "private": true,
+  "dependencies": {
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "hyperframes": "0.10.63"
+  }
+}
