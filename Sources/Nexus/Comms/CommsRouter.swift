@@ -63,8 +63,6 @@ final class CommsRouter: ObservableObject {
     /// (caller, task name, new recipient agent) — re-point a task at another agent.
     var setScheduledAgent: (UUID, String, UUID) -> String = { _, _, _ in "" }
 
-    /// Cap on agents per project so agents can't runaway-spawn.
-    private let maxAgentsPerProject = 8
 
     private var inboxes: [UUID: [CommsMessage]] = [:]
     private var connections: [UUID: SocketConnection] = [:]
@@ -343,12 +341,6 @@ final class CommsRouter: ObservableObject {
     private func createAgent(from sessionID: UUID, kind: String, name: String, task: String?, model: String?, mcp: [String]) -> String {
         let all = sessionsProvider()
         guard let me = all.first(where: { $0.id == sessionID }) else { return "error: unknown caller" }
-
-        let agentCount = all.filter { $0.projectID == me.projectID && $0.agent.isAgent }.count
-        guard agentCount < maxAgentsPerProject else {
-            MetricsStore.record(MetricEvent(category: "comms", type: "agentSpawnRejected", sessionID: sessionID, projectID: me.projectID))
-            return "error: this project already has \(agentCount) agents (max \(maxAgentsPerProject)). Reuse an existing peer instead of creating another."
-        }
         let cleanKind = kind.lowercased() == "codex" ? "codex" : "claude"
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { return "error: provide a name for the new agent" }
