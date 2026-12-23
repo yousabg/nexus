@@ -243,7 +243,9 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         isIdle = false
         if needsApproval { needsApproval = false; onApprovalChanged?() }
         monitorTimer?.invalidate(); monitorTimer = nil
+        goingDormant = false
         onPersistNeeded?()
+        if relaunching { relaunching = false; startAfterExit() }
     }
 
     /// Relaunches to apply a launch-config change (e.g. toggling an MCP server).
@@ -253,7 +255,29 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     func relaunch() {
         guard isRunning else { restart(); return }
         relaunching = true
-        terminalView.terminate()   // → processTerminated restarts it
+        stopProcess()   // → processTerminated restarts it
+    }
+
+    /// Ends the process and still hears about it. `terminalView.terminate()` can't
+    /// be used for that: SwiftTerm stops watching the process, so
+    /// `processTerminated` never runs and a relaunch leaves the session stopped.
+    private func stopProcess() {
+        guard let process = terminalView.process, process.shellPid > 0 else { return }
+        let pid = process.shellPid
+        kill(pid, SIGTERM)
+        // If it ignores that, force it, unless it has already been replaced.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, self.relaunching || self.goingDormant,
+                  self.terminalView.process.shellPid == pid else { return }
+            kill(pid, SIGKILL)
+        }
+    }
+
+    /// Starts again after an exit. Deferred a tick because SwiftTerm clears its
+    /// process state after `processTerminated` returns, which would otherwise
+    /// wipe out the process just started.
+    private func startAfterExit() {
+        DispatchQueue.main.async { [weak self] in self?.start() }
     }
 
     /// Starts (or resumes) the process. No-op if already running.
@@ -344,7 +368,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     func goDormant() {
         guard isRunning else { return }
         goingDormant = true
-        terminalView.terminate()   // → processTerminated, which honors goingDormant
+        stopProcess()   // → processTerminated, which honors goingDormant
     }
 
     /// Marks the session as recently used (drives auto-resume-on-relaunch).
@@ -607,7 +631,7 @@ extension TerminalSession: @preconcurrency LocalProcessTerminalViewDelegate {
         if relaunching {
             relaunching = false
             status = .dormant
-            start()
+            startAfterExit()
             return
         }
 
@@ -634,7 +658,7 @@ extension TerminalSession: @preconcurrency LocalProcessTerminalViewDelegate {
             status = .dormant
             onPersistNeeded?()
             MetricsStore.record(MetricEvent(category: "session", type: "resumeMiss", sessionID: id, projectID: projectID, agent: agent))
-            start()
+            startAfterExit()
             return
         }
 
@@ -646,7 +670,7 @@ extension TerminalSession: @preconcurrency LocalProcessTerminalViewDelegate {
             didRestartAfterUpdate = true
             status = .dormant
             MetricsStore.record(MetricEvent(category: "session", type: "selfUpdateRestart", sessionID: id, projectID: projectID, agent: agent))
-            start()
+            startAfterExit()
             return
         }
 
@@ -660,7 +684,7 @@ extension TerminalSession: @preconcurrency LocalProcessTerminalViewDelegate {
             lastKillRestart = Date()
             status = .dormant
             MetricsStore.record(MetricEvent(category: "session", type: "killRestart", sessionID: id, projectID: projectID, agent: agent))
-            start()
+            startAfterExit()
             return
         }
 
