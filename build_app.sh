@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Nexus and assembles a runnable Nexus.app in this folder.
 # Pass --install to also copy it to /Applications.
+# NEXUS_UNIVERSAL=1 builds for both Apple silicon and Intel (used for releases).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,9 +12,11 @@ BUNDLE_ID="${NEXUS_BUNDLE_ID:-com.nexusagents.nexus}"
 CONFIG="release"
 
 echo "==> Building ($CONFIG)…"
-swift build -c "$CONFIG"
+ARCHS=()
+if [ "${NEXUS_UNIVERSAL:-0}" = "1" ]; then ARCHS=(--arch arm64 --arch x86_64); fi
+swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"}
 
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+BIN_DIR="$(swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
 APP_DIR="$APP_NAME.app"
 MACOS_DIR="$APP_DIR/Contents/MacOS"
 
@@ -27,7 +30,7 @@ cp "$BIN_DIR/$HELPER_NAME" "$MACOS_DIR/$HELPER_NAME"
 
 # Bundle web resources (markdown + syntax highlighting for the file viewer).
 mkdir -p "$APP_DIR/Contents/Resources"
-cp Resources/* "$APP_DIR/Contents/Resources/" 2>/dev/null || true
+cp Resources/* LICENSE THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -16,12 +16,23 @@ Nexus drives the `claude` and `codex` command-line tools you already have, using
 
 ## Requirements
 
-- macOS 14 or later, and Xcode 16 or later to build
+- macOS 14 or later
 - [Claude Code](https://code.claude.com), [Codex](https://developers.openai.com/codex), or both, installed and signed in
+- For Codex agents, `python3`. If you don't have it, run `xcode-select --install`.
 
 Each running agent uses roughly 100–400 MB of memory, plus whatever it starts.
 
-## Build and run
+## Install
+
+1. Download **Nexus.zip** from the [latest release](https://github.com/yousabg/nexus/releases/latest) and open it.
+2. Drag **Nexus** into your Applications folder and open it.
+3. macOS will block it the first time, because the app isn't notarized by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once per version.
+
+If you'd rather not run an app Apple hasn't checked, build it yourself instead.
+
+## Build it yourself
+
+You need Xcode 16 or later.
 
 ```sh
 ./build_app.sh             # builds Nexus.app in this folder
