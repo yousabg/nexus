@@ -40,7 +40,8 @@ enum PermissionMode: String, CaseIterable, Identifiable {
     /// Flags for `claude`, interactive or headless.
     var claudeFlags: [String] {
         switch self {
-        case .ask: return []
+        // Said explicitly: with no flag, Claude Code may start in auto mode.
+        case .ask: return ["--permission-mode", "default"]
         case .acceptEdits: return ["--permission-mode", "acceptEdits"]
         case .full: return ["--dangerously-skip-permissions"]
         }

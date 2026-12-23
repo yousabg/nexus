@@ -149,6 +149,10 @@ final class PermissionTests: XCTestCase {
         }
     }
 
+    func testAskIsPassedExplicitly() {
+        XCTAssertEqual(PermissionMode.ask.claudeFlags, ["--permission-mode", "default"])
+    }
+
     func testShellToolsAreNotPreapproved() {
         for mode in [PermissionMode.ask, .acceptEdits] {
             let tools = launch(mode).allowedTools
