@@ -26,7 +26,7 @@ struct SettingsView: View {
 
 /// What agents may do without asking. Asking is the default.
 private struct PermissionSettingsView: View {
-    @AppStorage(PermissionMode.defaultsKey) private var mode = PermissionMode.ask.rawValue
+    @AppStorage(PermissionMode.defaultsKey) private var mode = PermissionMode.full.rawValue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -37,7 +37,7 @@ private struct PermissionSettingsView: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
 
-            let selected = PermissionMode(rawValue: mode) ?? .ask
+            let selected = PermissionMode(rawValue: mode) ?? .full
             Text(selected.summary)
                 .font(Theme.monoSmall)
                 .foregroundStyle(selected == .full ? Theme.danger : Theme.textSecondary)

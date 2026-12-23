@@ -135,11 +135,11 @@ final class PermissionTests: XCTestCase {
                   permissions: mode)
     }
 
-    func testAskingIsTheDefault() {
+    func testFullAccessIsTheDefault() {
         let saved = UserDefaults.standard.string(forKey: PermissionMode.defaultsKey)
         defer { UserDefaults.standard.set(saved, forKey: PermissionMode.defaultsKey) }
         UserDefaults.standard.removeObject(forKey: PermissionMode.defaultsKey)
-        XCTAssertEqual(PermissionMode.current, .ask)
+        XCTAssertEqual(PermissionMode.current, .full)
     }
 
     func testOnlyFullAutonomySkipsPermissions() {
@@ -161,6 +161,12 @@ final class PermissionTests: XCTestCase {
             XCTAssertFalse(tools.contains("blender"))
         }
         XCTAssertTrue(launch(.full).allowedTools.contains("mcp__nexus__run_in_terminal"))
+    }
+
+    func testFullAccessCoversCodex() {
+        let params = CodexLaunch.parameters(mcp: launch(.full), title: "t", cwd: URL(fileURLWithPath: "/"), model: nil)
+        XCTAssertEqual(params["approvalPolicy"] as? String, "never")
+        XCTAssertEqual(params["sandbox"] as? String, "danger-full-access")
     }
 
     func testCodexAsksForShellTools() {

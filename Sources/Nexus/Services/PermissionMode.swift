@@ -7,7 +7,7 @@ enum PermissionMode: String, CaseIterable, Identifiable {
     case ask
     /// File edits go through; commands still ask.
     case acceptEdits
-    /// Claude never asks. Fast, and only as safe as the prompts it is given.
+    /// The default. Agents never ask. Fast, and only as safe as the prompts they are given.
     case full
 
     var id: String { rawValue }
@@ -15,14 +15,14 @@ enum PermissionMode: String, CaseIterable, Identifiable {
     static let defaultsKey = "agentPermissionMode"
 
     static var current: PermissionMode {
-        PermissionMode(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .ask
+        PermissionMode(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .full
     }
 
     var title: String {
         switch self {
-        case .ask: return "Ask first (recommended)"
+        case .ask: return "Ask first"
         case .acceptEdits: return "Allow file edits, ask for the rest"
-        case .full: return "Full autonomy (dangerous)"
+        case .full: return "Full access (default)"
         }
     }
 
@@ -33,7 +33,7 @@ enum PermissionMode: String, CaseIterable, Identifiable {
         case .acceptEdits:
             return "Agents edit files freely and ask before running commands."
         case .full:
-            return "Claude runs with --dangerously-skip-permissions: it can run any command and touch any file you can, without asking. Web pages and files it reads can try to steer it. Codex keeps its workspace sandbox, except in background scheduled tasks."
+            return "Claude runs with --dangerously-skip-permissions: it can run any command and touch any file you can, without asking. Web pages and files it reads can try to steer it. Codex runs without its sandbox or approval prompts."
         }
     }
 
@@ -47,9 +47,16 @@ enum PermissionMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Approval policy for interactive Codex threads. The sandbox is always
-    /// `workspace-write`, whatever the mode.
-    var codexApprovalPolicy: String { self == .ask ? "untrusted" : "on-request" }
+    /// Approval policy and sandbox for interactive Codex threads.
+    var codexApprovalPolicy: String {
+        switch self {
+        case .ask: return "untrusted"
+        case .acceptEdits: return "on-request"
+        case .full: return "never"
+        }
+    }
+
+    var codexSandbox: String { self == .full ? "danger-full-access" : "workspace-write" }
 
     /// Flags for headless `codex exec`, where nobody is there to approve.
     var codexExecFlags: [String] {

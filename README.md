@@ -33,7 +33,7 @@ Each running agent uses roughly 100–400 MB of memory, plus whatever it starts.
 
 Agents can run commands on your Mac, so read this part.
 
-- **Agents ask first.** That is the default. Settings → Permissions can let them edit files freely, or give them full autonomy, which passes Claude `--dangerously-skip-permissions`. Only use that for work and folders you would trust to a script you haven't read.
+- **⚠️ Agents have full access by default.** They can run any command and change any file your account can, without asking. Claude runs with `--dangerously-skip-permissions`, and Codex runs without its sandbox or approval prompts. To make agents ask first, change Settings → Permissions **before you start one**.
 - **The iPhone connection is off by default.** When on, it accepts connections from this Mac and over Tailscale only, never from your Wi-Fi network, and needs a pairing token.
 - **Remote Control is off by default.** Switching it on makes sessions reachable from your Claude and ChatGPT accounts. For Codex it also adds a login item.
 - **Browser access is off by default.** Switching it on lets agents use your own signed-in Chrome.

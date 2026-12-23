@@ -48,7 +48,7 @@ enum CodexLaunch {
         var params: [String: Any] = [
             "cwd": cwd.path, "config": config,
             "developerInstructions": AgentBrief.text + AgentBrief.identity(name: title),
-            "approvalPolicy": mcp.permissions.codexApprovalPolicy, "sandbox": "workspace-write"
+            "approvalPolicy": mcp.permissions.codexApprovalPolicy, "sandbox": mcp.permissions.codexSandbox
         ]
         if let model, !model.isEmpty { params["model"] = model }
         return params

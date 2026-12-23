@@ -6,9 +6,9 @@ Please report vulnerabilities privately through GitHub: **Security → Report a 
 
 ## What Nexus protects
 
-**Agent permissions.** By default agents run with their CLI's normal permission prompts. Nexus's own tools that run commands, create or delete agents, or set up unattended work also ask, so they can't be used to get around those prompts. Full autonomy removes the prompts for Claude. Codex keeps its workspace sandbox in interactive sessions; its background scheduled tasks run unsandboxed in that mode.
+**Agent permissions.** By default agents have full access: Claude and Codex run any command without asking, and Codex runs without its sandbox. Settings → Permissions can switch agents to asking first. Then Nexus's own tools that run commands, create or delete agents, or set up unattended work also ask, so they can't be used to get around those prompts.
 
-**Folder trust.** Claude asks whether you trust a project folder. Nexus only answers for you in full autonomy.
+**Folder trust.** Claude asks whether you trust a project folder. With full access, the default, Nexus answers yes for you.
 
 **iPhone connection.** Off by default. When on:
 
@@ -23,5 +23,5 @@ Please report vulnerabilities privately through GitHub: **Security → Report a 
 ## What it does not protect against
 
 - **Other software running as you.** It can read Nexus's data, including the keys and the pairing token. Agents run as you too.
-- **Prompt injection.** A web page, file or message an agent reads can try to give it instructions. Permission prompts are the main defence.
+- **Prompt injection.** A web page, file or message an agent reads can try to give it instructions. Permission prompts are the main defence, and they are off by default.
 - **What an agent does with a key.** Every key you store is available to every session.
