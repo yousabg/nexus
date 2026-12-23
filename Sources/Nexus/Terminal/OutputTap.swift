@@ -8,18 +8,14 @@ final class OutputTap: @unchecked Sendable {
     private var buffer = [UInt8]()
     private let cap = 128 * 1024
 
-    /// Live forwarder (set by the server). Called in-order on the delivery thread.
-    var onData: ((Data) -> Void)?
-
     func append(_ slice: ArraySlice<UInt8>) {
         lock.lock()
         buffer.append(contentsOf: slice)
         if buffer.count > cap { buffer.removeFirst(buffer.count - cap) }
         lock.unlock()
-        onData?(Data(slice))
     }
 
-    /// Recent output for replaying screen state to a late attacher.
+    /// The most recent output, up to the cap.
     var recent: Data {
         lock.lock(); defer { lock.unlock() }
         return Data(buffer)

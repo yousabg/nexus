@@ -394,7 +394,6 @@ struct MetricsPanel: View {
             usageLimitCard
             commsCard
             scheduleCard
-            remoteCard
         }
     }
 
@@ -439,14 +438,6 @@ struct MetricsPanel: View {
             row("currently active", appState.scheduledTasks.count)
         }
     }
-    private var remoteCard: some View {
-        card("REMOTE · MAC ↔ IOS", note: "phone activity") {
-            row("connections", model.count("remote", "connected"))
-            row("auth failures", model.count("remote", "authFailed"), warn: model.count("remote", "authFailed") > 0)
-            row("disconnects", model.count("remote", "disconnected"))
-        }
-    }
-
     private func card<Content: View>(_ title: String, note: String, @ViewBuilder rows: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(Theme.monoTiny).tracking(1).foregroundStyle(Theme.textDim)

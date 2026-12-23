@@ -36,9 +36,9 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
 
     var onPersistNeeded: (() -> Void)?
 
-    /// Thread-safe capture/forwarding of raw process output for the remote server.
-    let outputTap = OutputTap()
-    var recentOutput: Data { outputTap.recent }
+    /// Recent raw output, used to spot a CLI that quit after updating itself.
+    private let outputTap = OutputTap()
+    private var recentOutput: Data { outputTap.recent }
 
     private let executablePath: String
     /// CLI `--model` override; nil = that CLI's default.
@@ -104,7 +104,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
     var pid: pid_t? { isRunning ? terminalView.process.shellPid : nil }
 
     /// Whether the agent is actively generating — the "working" state for the
-    /// sidebar dot and the phone's typing indicator. Claude renders an
+    /// sidebar dot. Claude renders an
     /// "esc to interrupt" footer only while generating, a far more precise
     /// signal than idle-timing (immediate on/off). Codex rollouts expose explicit
     /// task lifecycle events, with idle-timing only as a startup fallback.
@@ -150,11 +150,6 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         applyAppearance()
     }
 
-    /// Feeds bytes from a remote client into the process stdin.
-    func sendInput(_ data: Data) {
-        terminalView.send(data: [UInt8](data)[...])
-    }
-
     /// Runs a command in this session (types it and submits) — used when an agent
     /// drives a plain terminal so the user can watch it execute.
     func runCommand(_ command: String) {
@@ -163,11 +158,6 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
 
     /// Current on-screen text (for an agent to read a terminal's output).
     func currentScreen() -> String { visibleTerminalText() }
-
-    /// Whether the child app has enabled application cursor keys (DECCKM). TUIs
-    /// like Claude Code do, which means arrows must be sent as SS3 (ESC O A/B)
-    /// rather than CSI (ESC [ A/B) for menu navigation to register.
-    var applicationCursorMode: Bool { terminalView.getTerminal().applicationCursor }
 
     /// A brand-new session that has never launched.
     convenience init(agent: AgentKind, projectID: UUID, workingDirectory: URL, title: String, model: String? = nil, enabledMCP: Set<String> = []) {
@@ -377,6 +367,15 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         onPersistNeeded?()
     }
 
+    /// Working counts as being used, not only being opened: the launch resume
+    /// picks agents by `lastActiveAt`, and one that worked for hours without
+    /// being reselected was left asleep. At most one save a minute.
+    func noteWorking(at now: Date = Date()) {
+        guard now.timeIntervalSince(lastActiveAt) >= 60 else { return }
+        lastActiveAt = now
+        onPersistNeeded?()
+    }
+
     /// Types text into the session as if the user entered it, then submits.
     /// Used to deliver a peer's message live.
     ///
@@ -563,6 +562,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable {
         let explicitlyWorking = agent == .claude
             ? text.range(of: "esc to interrupt", options: .caseInsensitive) != nil
             : agent == .codex && codexWorkingState == true
+        if explicitlyWorking { noteWorking() }
         if nowIdle, explicitlyWorking {
             nowIdle = false
             lastOutputChangeAt = Date()

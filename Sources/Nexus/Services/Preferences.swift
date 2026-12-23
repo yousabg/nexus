@@ -28,7 +28,7 @@ enum Preferences {
     }
 
     /// Default home for new projects: `~/Documents/NexusWorkspace` (created if
-    /// absent). Shared by the New Project sheet and remote (iOS) project creation.
+    /// absent). Used by the New Project sheet.
     static var defaultWorkspaceURL: URL {
         let url = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Documents")

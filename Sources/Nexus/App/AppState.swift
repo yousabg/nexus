@@ -33,8 +33,6 @@ final class AppState: ObservableObject {
     let comms = CommsRouter()
     private let socketServer = UnixSocketServer(path: CommsPaths.socketPath)
 
-    /// Remote-control server for the iOS companion (over Tailscale).
-    private var remoteServer: NexusServer?
 
     /// Shared browser-automation MCP server every agent session's "browser"
     /// tool connects to (real Chrome, via a synced copy of the user's cookies).
@@ -75,7 +73,6 @@ final class AppState: ObservableObject {
         scheduledHistory = historyStore.load() ?? []
         alerts = alertStore.load() ?? []
         startComms()
-        restartRemoteServer()
         startScheduler()
         startNetworkMonitor()
         // Synchronous: a bounded local copy of a few small profile files, and
@@ -147,7 +144,8 @@ final class AppState: ObservableObject {
         guard !clean.isEmpty else { return nil }
         let folder = parentDirectory.appendingPathComponent(clean, isDirectory: true)
         // Don't create a duplicate for a directory we already track (e.g. a
-        // double-tapped "Create" from the phone). Return the existing project.
+        // double-tapped "Create").
+        // Return the existing project.
         if let existing = projects.first(where: {
             $0.directoryURL.standardizedFileURL.path.caseInsensitiveCompare(folder.standardizedFileURL.path) == .orderedSame
         }) { return existing }
@@ -343,29 +341,10 @@ final class AppState: ObservableObject {
         session.onPersistNeeded = { [weak self] in self?.saveSessions() }
         session.onBecameIdle = { [weak self] in
             self?.sessionBecameIdle(session)
-            self?.remoteServer?.broadcastSessions()   // running dot updates on the phone
         }
         session.onApprovalChanged = { [weak self] in
             self?.updateApprovalAlerts(triggeredBy: session)
-            self?.remoteServer?.broadcastSessions()    // surface "needs approval" on the phone
         }
-        session.outputTap.onData = { [weak self] data in
-            DispatchQueue.main.async { self?.remoteServer?.distribute(sessionID: session.id, data: data) }
-        }
-    }
-
-    // MARK: Remote server (iOS companion)
-
-    /// Applies Settings → Remote: stops any running server, then starts one only
-    /// if the user has phone access switched on. Also disconnects paired phones,
-    /// so a new token takes effect at once.
-    func restartRemoteServer() {
-        remoteServer?.stop()
-        remoteServer = nil
-        guard RemoteAccess.isEnabled else { return }
-        let server = NexusServer(port: RemoteAccess.port, token: RemoteAccess.token(), appState: self)
-        remoteServer = server
-        server.start()
     }
 
     // MARK: Browser automation (Settings → Browser)
@@ -394,116 +373,6 @@ final class AppState: ObservableObject {
 
     /// Session lookup for the remote server.
     func session(_ id: UUID) -> TerminalSession? { sessions.first { $0.id == id } }
-
-    /// Project list for the remote client (so the phone can create sessions in a
-    /// chosen project, including empty ones with no sessions yet).
-    func remoteProjects() -> [[String: Any]] {
-        projects.map { ["id": $0.id.uuidString, "name": $0.name] }
-    }
-
-    /// Create a session remotely (from the iOS app). Doesn't steal the desktop's
-    /// current selection. Returns false if the project/agent is unknown.
-    @discardableResult
-    func remoteCreateSession(projectID: String, agent: String, title: String, model: String? = nil, mcp: [String] = []) -> Bool {
-        guard let pid = UUID(uuidString: projectID),
-              let project = projects.first(where: { $0.id == pid }),
-              let kind = AgentKind(rawValue: agent) else { return false }
-        let cleanModel = model?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let catalog = OptionalMCPCatalog.all()
-        let servers = Set(mcp.compactMap { OptionalMCPCatalog.resolve($0, in: catalog) })
-        startSession(agent: kind, title: title, in: project, select: false,
-                     model: kind.isAgent && cleanModel?.isEmpty == false ? cleanModel : nil,
-                     enabledMCP: kind.isAgent ? servers : [])
-        return true
-    }
-
-    /// Create a project remotely, in the default workspace folder.
-    @discardableResult
-    func remoteCreateProject(name: String) -> Bool {
-        createProject(name: name, parentDirectory: Preferences.defaultWorkspaceURL) != nil
-    }
-
-    func remoteRenameSession(id: String, title: String) {
-        guard let sid = UUID(uuidString: id), let s = sessions.first(where: { $0.id == sid }) else { return }
-        renameSession(s, to: title)
-    }
-
-    func remoteDeleteSession(id: String) {
-        guard let sid = UUID(uuidString: id), let s = sessions.first(where: { $0.id == sid }) else { return }
-        closeSession(s)
-    }
-
-    /// Read an agent session's transcript (for the mobile chat UI) starting at a
-    /// byte offset. Returns the parsed messages and the advanced offset, or nil
-    /// if the session isn't an agent / has no transcript yet.
-    func remoteChatRead(sessionID: String, from offset: UInt64) -> (messages: [[String: Any]], offset: UInt64)? {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }),
-              let url = transcriptURL(for: s) else { return nil }
-        let result = TranscriptStore.read(url: url, agent: s.agent, projectDir: s.workingDirectory, from: offset)
-        return (result.messages.map { $0.dict }, result.newOffset)
-    }
-
-    /// Save an image sent from the phone into the session's project and tell the
-    /// agent to look at it. Returns false if the session/data is invalid.
-    @discardableResult
-    func remoteSaveImage(sessionID: String, base64: String, ext: String, caption: String) -> Bool {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }),
-              let data = Data(base64Encoded: base64) else { return false }
-        let dir = s.workingDirectory.appendingPathComponent(".nexus-uploads", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let safeExt = RemoteAccess.safeImageExtension(ext)
-        let file = dir.appendingPathComponent("img-\(Int(Date().timeIntervalSince1970))-\(Int.random(in: 1000...9999)).\(safeExt)")
-        do { try data.write(to: file) } catch { return false }
-        let cap = caption.trimmingCharacters(in: .whitespacesAndNewlines)
-        let msg = cap.isEmpty
-            ? "Please look at this image I attached: \(file.path)"
-            : "\(cap)\n\n(Attached image: \(file.path))"
-        remoteSay(sessionID: sessionID, text: msg)
-        return true
-    }
-
-    /// Return an image's bytes for the phone, but only if it lives inside a known
-    /// project directory (prevents arbitrary file reads).
-    func remoteImageData(path: String) -> String? {
-        // Symlinks are resolved first, so one inside a project can't point out of it.
-        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
-        let allowed = projects.contains {
-            url.path.hasPrefix($0.directoryURL.resolvingSymlinksInPath().standardizedFileURL.path + "/")
-        }
-        guard allowed, RemoteAccess.imageExtensions.contains(url.pathExtension.lowercased()),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return data.base64EncodedString()
-    }
-
-    /// Wake a dormant session so the phone can drive it. Sessions outside the
-    /// recent-active window start dormant; opening or messaging one from the phone
-    /// must resume it (the desktop does the same on selection).
-    /// Bring a session back from the phone. Covers **dormant and exited** — an
-    /// exited session (crashed, or a CLI that self-updated and quit) was previously
-    /// ignored here, so it was unrevivable from mobile.
-    func remoteWake(sessionID: String) {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }), !s.isRunning else { return }
-        s.restart()
-        s.markActive()
-    }
-
-    /// Send a typed message from the phone into an agent session (types the text
-    /// and presses Enter). Wakes a dormant session first, allowing it a moment to
-    /// come up before the message is typed.
-    func remoteSay(sessionID: String, text: String) {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }) else { return }
-        let wasDormant = !s.isRunning   // dormant OR exited
-        if wasDormant { s.restart(); s.markActive() }
-        let delay = wasDormant ? 4.0 : 0.0   // let a just-resumed session boot
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            s.sendInput(Data(text.utf8))
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { s.sendInput(Data([13])) }
-        }
-    }
 
     // MARK: Broadcast (user → every agent)
 
@@ -537,137 +406,6 @@ final class AppState: ObservableObject {
             MetricsStore.record(MetricEvent(category: "comms", type: "userBroadcast", detail: "\(count) agents"))
         }
         return count
-    }
-
-    /// A pending interactive selection prompt for the phone. Prefers a structured
-    /// AskUserQuestion from the transcript; falls back to parsing a numbered menu
-    /// off the live screen (e.g. permission prompts).
-    func remotePrompt(sessionID: String) -> [String: Any]? {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }), s.agent.isAgent else { return nil }
-        if let url = transcriptURL(for: s), let q = TranscriptStore.pendingQuestion(url: url) {
-            return ["question": q.question, "options": q.options]
-        }
-        guard let p = PromptParser.parse(s.currentScreen()) else { return nil }
-        return ["question": p.question, "options": p.options]
-    }
-
-    /// Arrow-key byte sequences appropriate for the session's cursor-keys mode.
-    /// TUIs like Claude Code use application cursor keys (SS3), so CSI arrows are
-    /// silently ignored — sending the wrong form is why a choice landed one option
-    /// off (no move registered).
-    private func arrowKeys(for s: TerminalSession) -> (up: [UInt8], down: [UInt8]) {
-        s.applicationCursorMode
-            ? (up: [0x1b, 0x4f, 0x41], down: [0x1b, 0x4f, 0x42])   // SS3 (application)
-            : (up: [0x1b, 0x5b, 0x41], down: [0x1b, 0x5b, 0x42])   // CSI (normal)
-    }
-
-    /// Answer a selection prompt. Both Claude permission prompts and the
-    /// AskUserQuestion menu accept the option NUMBER as a shortcut — verified far
-    /// more reliable than arrow-key navigation (arrows are ignored by the
-    /// AskUserQuestion menu). Enter is sent after a short delay to submit.
-    func remoteChoose(sessionID: String, index: Int) {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }), index >= 0, index < 9 else { return }
-
-        let optionCount: Int
-        if let url = transcriptURL(for: s), let q = TranscriptStore.pendingQuestion(url: url) {
-            optionCount = q.options.count
-        } else if let p = PromptParser.parse(s.currentScreen()) {
-            optionCount = p.options.count
-        } else { return }
-        guard index < optionCount else { return }
-
-        let digit = UInt8(0x31 + index)   // '1'…'9'
-        s.sendInput(Data([digit]))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { s.sendInput(Data([0x0d])) }
-    }
-
-    /// The transcript file for an agent session, if locatable.
-    private func transcriptURL(for s: TerminalSession) -> URL? {
-        guard let rid = s.resumeID else { return nil }
-        switch s.agent {
-        case .claude: return TranscriptStore.claudeURL(rid)
-        case .codex:  return TranscriptStore.codexURL(rid)
-        case .terminal: return nil
-        }
-    }
-
-    /// Manual key controls for driving a prompt from the phone.
-    func remoteSendKey(sessionID: String, key: String) {
-        guard let sid = UUID(uuidString: sessionID),
-              let s = sessions.first(where: { $0.id == sid }) else { return }
-        let keys = arrowKeys(for: s)
-        let bytes: [UInt8]
-        switch key {
-        case "up":    bytes = keys.up
-        case "down":  bytes = keys.down
-        case "enter": bytes = [0x0d]
-        case "esc":   bytes = [0x1b]
-        default: return
-        }
-        s.sendInput(Data(bytes))
-    }
-
-    /// Improve a draft prompt (standalone helper, not tied to a session/project).
-    /// Falls back to the original text on failure. Completion runs on the main queue.
-    func remoteImprove(text: String, completion: @escaping (String) -> Void) {
-        PromptImprover.improve(text) { improved in completion(improved ?? text) }
-    }
-
-    /// Whether the agent is actively working (drives the phone's typing indicator).
-    func remoteBusy(sessionID: String) -> Bool {
-        guard let sid = UUID(uuidString: sessionID), let s = sessions.first(where: { $0.id == sid }) else { return false }
-        return s.isWorking
-    }
-
-    /// Flat session list for the remote client.
-    func remoteSessions() -> [[String: Any]] {
-        sessions.map { session in
-            [
-                "id": session.id.uuidString,
-                "title": session.title,
-                "agent": session.agent.rawValue,
-                "projectID": session.projectID.uuidString,
-                "projectName": projects.first { $0.id == session.projectID }?.name ?? "",
-                "running": session.isRunning,
-                "needsApproval": session.needsApproval,
-                // Surfaced on the phone: being told an agent is capped (and when it
-                // frees up) matters most precisely when you're away from the Mac.
-                "limit": session.usageLimit?.badgeText ?? "",
-            ]
-        }
-    }
-
-    /// Token usage for the phone's Usage screen. Requested on demand (not pushed
-    /// with every sessions update) so we don't touch transcripts on every refresh.
-    func remoteUsage() -> [String: Any] {
-        let rows = sessions.filter { $0.agent.isAgent }
-            .map { (target: UsageTarget($0), usage: UsageReader.usage(for: UsageTarget($0))) }
-            .filter { !$0.usage.isEmpty }
-            .sorted { $0.usage.weightedTokens > $1.usage.weightedTokens }
-        let total = rows.reduce(SessionUsage()) { $0 + $1.usage }
-        return [
-            "total": encodeUsage(total),
-            "sessions": rows.map { row in
-                var d = encodeUsage(row.usage)
-                d["id"] = row.target.id.uuidString
-                d["title"] = row.target.title
-                d["agent"] = row.target.agent.rawValue
-                return d
-            },
-        ]
-    }
-
-    private func encodeUsage(_ u: SessionUsage) -> [String: Any] {
-        [
-            "weighted": u.weightedTokens,
-            "total": u.totalTokens,
-            "output": u.outputTokens,
-            "freshInput": u.freshInputTokens,
-            "cacheRead": u.cacheReadTokens,
-            "models": u.models,
-        ]
     }
 
     /// Number of sessions currently blocked on a permission prompt.
@@ -1497,12 +1235,9 @@ final class AppState: ObservableObject {
 
     private func saveProjects() {
         projectStore.save(projects)
-        remoteServer?.broadcastSessions()   // projects list changed — refresh the phone
     }
     private func saveSessions() {
         sessionStore.save(sessions.map { $0.toPersisted() })
-        // The session set changed (add/rename/delete/spawn) — keep the phone live.
-        remoteServer?.broadcastSessions()
     }
 
     /// Terminate every process and persist, on quit.
@@ -1513,6 +1248,5 @@ final class AppState: ObservableObject {
         browserServer.stop()
         resourceMonitor.stop()
         memoryTimer?.invalidate()
-        remoteServer?.stop()
     }
 }

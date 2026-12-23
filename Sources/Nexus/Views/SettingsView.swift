@@ -12,7 +12,7 @@ struct SettingsView: View {
             TerminalSettingsView()
                 .tabItem { Label("Terminal", systemImage: "terminal.fill") }
             RemoteSettingsView()
-                .tabItem { Label("Remote", systemImage: "iphone") }
+                .tabItem { Label("Remote", systemImage: "antenna.radiowaves.left.and.right") }
             BrowserSettingsView()
                 .tabItem { Label("Browser", systemImage: "globe") }
             UsageSettingsView()
@@ -24,7 +24,7 @@ struct SettingsView: View {
     }
 }
 
-/// What agents may do without asking. Asking is the default.
+/// What agents may do without asking. Full access is the default.
 private struct PermissionSettingsView: View {
     @AppStorage(PermissionMode.defaultsKey) private var mode = PermissionMode.full.rawValue
 
@@ -52,67 +52,6 @@ private struct PermissionSettingsView: View {
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
-    }
-}
-
-/// The iPhone companion's switch, address and pairing token.
-private struct PhoneAccessSection: View {
-    @EnvironmentObject private var appState: AppState
-    @AppStorage(RemoteAccess.enabledKey) private var enabled = false
-    @State private var token = ""
-    @State private var showToken = false
-    @State private var address: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: $enabled) {
-                Text("Allow the Nexus iPhone app")
-                    .font(Theme.mono).foregroundStyle(Theme.textPrimary)
-            }
-            .toggleStyle(.switch)
-            .onChange(of: enabled) { _, _ in
-                appState.restartRemoteServer()
-                refresh()
-            }
-
-            Text("Anyone with the pairing token can control your agents and terminals. Nexus only accepts connections from this Mac and over Tailscale, which encrypts them. It is never opened to your Wi-Fi network.")
-                .font(Theme.monoSmall)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if enabled {
-                row("ADDRESS", address ?? "Tailscale is not connected")
-                row("PORT", String(RemoteAccess.port))
-                row("TOKEN", showToken ? token : String(repeating: "•", count: 16))
-                HStack(spacing: 10) {
-                    Button(showToken ? "Hide" : "Show") { showToken.toggle() }
-                    Button("Copy") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(token, forType: .string)
-                    }
-                    Button("New token") {
-                        RemoteAccess.regenerateToken()
-                        appState.restartRemoteServer()
-                        refresh()
-                    }
-                    .help("Disconnects every paired phone")
-                }
-                .buttonStyle(GhostButtonStyle())
-            }
-        }
-        .onAppear(perform: refresh)
-    }
-
-    private func refresh() {
-        token = enabled ? RemoteAccess.token() : ""
-        address = RemoteAccess.tailscaleAddress()
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 10) {
-            Text(label).font(Theme.monoTiny).foregroundStyle(Theme.textDim).frame(width: 60, alignment: .leading)
-            Text(value).font(Theme.monoSmall).foregroundStyle(Theme.textPrimary).textSelection(.enabled)
-        }
     }
 }
 
@@ -164,16 +103,11 @@ private struct UsageSettingsView: View {
 
 /// Enables each provider's official remote-control path for new agent launches.
 private struct RemoteSettingsView: View {
-    @EnvironmentObject private var appState: AppState
     @AppStorage(RemoteControl.defaultsKey) private var enabled = false
     @AppStorage(RemoteControl.statusKey) private var codexStatus = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            PhoneAccessSection()
-
-            Divider().overlay(Theme.stroke)
-
             Toggle(isOn: $enabled) {
                 Text("Remote Control for agent sessions")
                     .font(Theme.mono).foregroundStyle(Theme.textPrimary)

@@ -1,8 +1,7 @@
 import Foundation
 import SwiftTerm
 
-/// A terminal view that forwards raw process bytes so the remote server can
-/// mirror the session byte-for-byte.
+/// A terminal view that also hands on the raw process output.
 final class StreamingTerminalView: LocalProcessTerminalView {
     /// Called with every chunk of process output, in addition to rendering it.
     var onProcessData: ((ArraySlice<UInt8>) -> Void)?

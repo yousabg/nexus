@@ -17,6 +17,5 @@ NEXUS_DATA_DIR=/tmp/nexus-dev ./Nexus.app/Contents/MacOS/Nexus
 
 Things to keep in mind:
 
-- The Mac app and the iPhone app share a protocol (`Sources/Nexus/Server/NexusServer.swift` and `ios/NexusMobile/NexusClient.swift`). Change both together.
 - New agent tools go in `CommsRouter`. If a tool can run commands or act without the user watching, add it to `PermissionMode.sensitiveTools`.
 - Agents have full access by default. Anything else that opens access to the Mac or to an account should be off by default.

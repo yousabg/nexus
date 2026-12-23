@@ -6,7 +6,7 @@ import Foundation
 struct MetricEvent: Codable {
     let id: UUID
     let at: Date
-    let category: String   // "session" | "approval" | "usageLimit" | "comms" | "schedule" | "remote" | "app" | "improver"
+    let category: String   // "session" | "approval" | "usageLimit" | "comms" | "schedule" | "app" | "improver"
     let type: String        // e.g. "started", "exited", "resumeMiss", "selfUpdateRestart"
     var sessionID: UUID?
     var projectID: UUID?

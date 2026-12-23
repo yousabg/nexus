@@ -40,6 +40,17 @@ final class RelaunchTests: XCTestCase {
         XCTAssertEqual(kill(session.terminalView.process.shellPid, 0), 0)
     }
 
+    func testWorkingCountsAsActivity() {
+        session = TerminalSession(agent: .claude, projectID: UUID(), workingDirectory: FileManager.default.temporaryDirectory, title: "test")
+        var saves = 0
+        session.onPersistNeeded = { saves += 1 }
+        let later = session.lastActiveAt.addingTimeInterval(120)
+        session.noteWorking(at: later)
+        session.noteWorking(at: later.addingTimeInterval(5))
+        XCTAssertEqual(session.lastActiveAt, later)
+        XCTAssertEqual(saves, 1)
+    }
+
     func testSleepStopsTheProcessAndCanWake() async throws {
         let old = try await startShell()
         session.goDormant()
